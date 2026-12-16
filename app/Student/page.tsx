@@ -1,10 +1,15 @@
 "use client";
 import { useState } from "react";
 import { SYLLABUS, TIMETABLE, UPI_ID, rupees, useStudents, useToday } from "../lib/data";
+import Gate from "../lib/Gate";
 
 const card = "bg-white border rounded-3xl p-4";
 
-export default function StudentPage() {
+export default function Page() {
+  return <Gate><StudentPage /></Gate>;
+}
+
+function StudentPage() {
   const { students } = useStudents();
   const { date } = useToday();
   const [id, setId] = useState<number | null>(null);
@@ -19,6 +24,7 @@ export default function StudentPage() {
         </div>
       </header>
 
+      {!me && <p className="p-6 text-center">Abhi koi record nahi mila. Teacher se apna email add karwao.</p>}
       {me && (
         <main className="max-w-2xl mx-auto px-4 py-5 space-y-3">
           <select aria-label="Apna naam chuno" value={me.id} onChange={(e) => setId(Number(e.target.value))} className="w-full border rounded-xl px-3 py-3 bg-white font-bold">

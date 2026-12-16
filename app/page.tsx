@@ -4,6 +4,7 @@ import {
   DAYS, INSTRUMENTS, SYLLABUS, TIMETABLE, UPI_ID, rupees,
   useStudents, useToday, type Method, type Student,
 } from "./lib/data";
+import Gate from "./lib/Gate";
 
 const TABS = [
   ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["timetable", "🗓️ Time Table"],
@@ -14,7 +15,7 @@ const VIDEOS = [
   { t: "Teen Taal - Full Lesson", inst: "Tabla", url: "https://drive.google.com" },
   { t: "Riyaaz - Morning Practice", inst: "Vocal", url: "https://drive.google.com" },
 ];
-const EMPTY = { name: "", phone: "", inst: "Guitar", level: "Beginner", fees: "", drive: "" };
+const EMPTY = { name: "", email: "", phone: "", inst: "Guitar", level: "Beginner", fees: "", drive: "" };
 const card = "bg-white border rounded-3xl p-4";
 const field = "border rounded-xl px-3 py-2.5 text-sm bg-white";
 const info = (n: string) => INSTRUMENTS.find((i) => i.n === n) ?? INSTRUMENTS[0];
@@ -37,8 +38,14 @@ function Badge({ s }: { s: Student }) {
   );
 }
 
-export default function TeacherPage() {
-  const { students, setStudents, update } = useStudents();
+export default function Page() {
+  return <Gate admin><TeacherPage /></Gate>;
+}
+
+function TeacherPage() {
+  const { students, add, update, remove } = useStudents();
+  const [editId, setEditId] = useState<number | null>(null);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
   const today = useToday();
   const [tab, setTab] = useState("dashboard");
   const [filter, setFilter] = useState("All");
@@ -56,15 +63,22 @@ export default function TeacherPage() {
     (s) => (filter === "All" || s.inst === filter) && s.name.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const addStudent = () => {
+  const saveStudent = async () => {
     if (!form.name.trim()) return alert("Naam to daalo!");
-    const student: Student = {
-      ...form, id: Date.now(), name: form.name.trim(), phone: form.phone || "—",
+    const details = {
+      ...form, name: form.name.trim(), email: form.email.trim().toLowerCase(),
       fees: Number(form.fees) || 1500, drive: form.drive || "https://drive.google.com",
-      status: "Pending", method: "-", present: false,
     };
-    setStudents((list) => [student, ...list]);
+    if (editId === null) await add({ ...details, status: "Pending", method: "-", present: false });
+    else await update(editId, details);
+    setEditId(null);
     setForm(EMPTY);
+  };
+
+  const startEdit = (s: Student) => {
+    setEditId(s.id);
+    setForm({ name: s.name, email: s.email, phone: s.phone, inst: s.inst, level: s.level, fees: String(s.fees), drive: s.drive });
+    window.scrollTo(0, 0);
   };
 
   const pay = (method: Method) => {
@@ -168,6 +182,7 @@ export default function TeacherPage() {
             </div>
             <div className={`${card} mb-4 grid md:grid-cols-4 gap-2`}>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Student Name" className={field} />
+              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Student ka login email" type="email" className={field} />
               <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Phone" type="tel" className={field} />
               <select value={form.inst} onChange={(e) => setForm({ ...form, inst: e.target.value })} className={field}>
                 {INSTRUMENTS.map((i) => <option key={i.n}>{i.n}</option>)}
@@ -177,7 +192,8 @@ export default function TeacherPage() {
               </select>
               <input value={form.fees} onChange={(e) => setForm({ ...form, fees: e.target.value })} placeholder="Fees ₹" type="number" className={field} />
               <input value={form.drive} onChange={(e) => setForm({ ...form, drive: e.target.value })} placeholder="Drive Link" className={`${field} md:col-span-2`} />
-              <button onClick={addStudent} className="bg-black text-white rounded-xl py-2.5 text-sm font-bold">Add Student</button>
+              <button onClick={saveStudent} className="bg-black text-white rounded-xl py-2.5 text-sm font-bold">{editId === null ? "Add Student" : "Save Changes"}</button>
+              {editId !== null && <button onClick={() => { setEditId(null); setForm(EMPTY); }} className="bg-gray-100 rounded-xl py-2.5 text-sm font-bold">Cancel</button>}
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
               {filtered.map((s) => (
@@ -191,6 +207,12 @@ export default function TeacherPage() {
                     <a href={s.drive} target="_blank" rel="noreferrer" className="flex-1 text-center bg-violet-50 text-violet-700 py-2.5 rounded-xl text-xs font-bold">📁 Drive Link</a>
                     <button disabled={s.status === "Paid"} onClick={() => setPayId(s.id)} className="flex-1 bg-black text-white py-2.5 rounded-xl text-xs font-bold disabled:opacity-40">
                       {s.status === "Paid" ? "Paid ✅" : "Collect Fees"}
+                    </button>
+                  </div>
+                  <div className="flex gap-4 mt-2 text-xs font-bold">
+                    <button onClick={() => startEdit(s)} className="text-violet-700">Edit</button>
+                    <button onClick={() => (confirmId === s.id ? remove(s.id) : setConfirmId(s.id))} className="text-red-600">
+                      {confirmId === s.id ? "Pakka delete?" : "Delete"}
                     </button>
                   </div>
                 </div>
@@ -220,7 +242,7 @@ export default function TeacherPage() {
                 </div>
               </div>
             ))}
-            <p className="text-center text-sm text-gray-600 mt-3">Attendance apne aap save hoti hai</p>
+            <p className="text-center text-sm text-gray-600 mt-3">Attendance har click par save hoti hai</p>
           </>
         )}
 

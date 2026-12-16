@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
 
 export type Method = "UPI" | "Cash";
 export type Student = {
-  id: number; name: string; phone: string; inst: string; level: string;
+  id: number; name: string; email: string; phone: string; inst: string; level: string;
   fees: number; status: "Paid" | "Pending"; method: Method | "-";
   drive: string; present: boolean;
 };
@@ -18,25 +19,6 @@ export const INSTRUMENTS = [
   { n: "Vocal", e: "🎤", c: "from-pink-400 to-purple-500" },
   { n: "Violin", e: "🎻", c: "from-violet-400 to-purple-600" },
   { n: "Drums", e: "🥁", c: "from-green-400 to-emerald-500" },
-];
-
-const make = (
-  id: number, name: string, inst: string, level: string, fees: number,
-  method: Method | "-", present: boolean,
-): Student => ({
-  id, name, inst, level, fees, method, present,
-  phone: `98765 4321${id - 1}`,
-  status: method === "-" ? "Pending" : "Paid",
-  drive: "https://drive.google.com",
-});
-
-const INITIAL: Student[] = [
-  make(1, "Aarav Sharma", "Guitar", "Beginner", 1500, "UPI", true),
-  make(2, "Priya Singh", "Piano", "Intermediate", 2000, "-", false),
-  make(3, "Rohan Verma", "Tabla", "Advanced", 1800, "Cash", true),
-  make(4, "Sneha Gupta", "Vocal", "Beginner", 1200, "-", false),
-  make(5, "Kabir Mehta", "Violin", "Intermediate", 2200, "UPI", true),
-  make(6, "Ishita Rawat", "Drums", "Beginner", 1500, "Cash", true),
 ];
 
 const slot = (day: string, time: string, inst: string, batch: string, count: number) =>
@@ -63,32 +45,35 @@ export const SYLLABUS: Record<string, string[]> = {
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-const KEY = "music-students";
-
-/** Students ko browser me save rakhta hai */
+/** Students Supabase se aate hain; kaun kya dekhe ye database ke rules tay karte hain */
 export function useStudents() {
-  const [students, setStudents] = useState<Student[]>(INITIAL);
-  const [loaded, setLoaded] = useState(false);
+  const [students, setStudents] = useState<Student[]>([]);
+  const fail = (message: string) => alert("Save/load nahi hua: " + message);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      if (saved) setStudents(JSON.parse(saved));
-    } catch {}
-    setLoaded(true);
+    supabase().from("students").select("*").order("id", { ascending: false })
+      .then(({ data, error }) => (error ? fail(error.message) : setStudents(data as Student[])));
   }, []);
 
-  useEffect(() => {
-    if (!loaded) return; // load se pehle save kiya to data overwrite ho jayega
-    try {
-      localStorage.setItem(KEY, JSON.stringify(students));
-    } catch {}
-  }, [students, loaded]);
+  const add = async (student: Omit<Student, "id">) => {
+    const { data, error } = await supabase().from("students").insert(student).select().single();
+    if (error) return fail(error.message);
+    setStudents((list) => [data as Student, ...list]);
+  };
 
-  const update = (id: number, changes: Partial<Student>) =>
+  const update = async (id: number, changes: Partial<Student>) => {
+    const { error } = await supabase().from("students").update(changes).eq("id", id).select().single();
+    if (error) return fail(error.message);
     setStudents((list) => list.map((s) => (s.id === id ? { ...s, ...changes } : s)));
+  };
 
-  return { students, setStudents, update };
+  const remove = async (id: number) => {
+    const { error } = await supabase().from("students").delete().eq("id", id);
+    if (error) return fail(error.message);
+    setStudents((list) => list.filter((s) => s.id !== id));
+  };
+
+  return { students, add, update, remove };
 }
 
 /** Date sirf browser me padhi jaati hai, isliye prerender error nahi aata */
