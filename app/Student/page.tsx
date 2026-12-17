@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { SYLLABUS, TIMETABLE, UPI_ID, rupees, useStudents, useToday } from "../lib/data";
+import { SYLLABUS, UPI_ID, rupees, useStudents, useToday } from "../lib/data";
 import Gate from "../lib/Gate";
+import Calendar from "../lib/Calendar";
 
 const card = "bg-white border rounded-3xl p-4";
 
@@ -45,12 +46,7 @@ function StudentPage() {
             )}
           </section>
 
-          <section className={card}>
-            <h3 className="font-black">🗓️ Meri Classes</h3>
-            {TIMETABLE.filter((t) => t.inst === me.inst).map((t) => (
-              <p key={t.day + t.time} className="text-sm mt-1">{t.day} • {t.time} • {t.batch}</p>
-            ))}
-          </section>
+          <Calendar key={me.id} students={students} me={me} />
 
           {SYLLABUS[me.inst] && (
             <section className={card}>

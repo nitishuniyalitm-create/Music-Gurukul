@@ -1,14 +1,15 @@
 "use client";
 import { useState } from "react";
 import {
-  DAYS, INSTRUMENTS, SYLLABUS, TIMETABLE, UPI_ID, rupees,
+  INSTRUMENTS, SYLLABUS, UPI_ID, rupees,
   useStudents, useToday, type Method, type Student,
 } from "./lib/data";
 import Gate from "./lib/Gate";
+import Calendar from "./lib/Calendar";
 
 const TABS = [
-  ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["timetable", "🗓️ Time Table"],
-  ["attendance", "✅ Attendance"], ["tutorials", "🎥 Tutorials"], ["notes", "📚 Notes"], ["fees", "💰 Fees"],
+  ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["calendar", "🗓️ Calendar"],
+  ["tutorials", "🎥 Tutorials"], ["notes", "📚 Notes"], ["fees", "💰 Fees"],
 ];
 const VIDEOS = [
   { t: "Basic Chords - Part 1", inst: "Guitar", url: "https://drive.google.com" },
@@ -50,12 +51,9 @@ function TeacherPage() {
   const [tab, setTab] = useState("dashboard");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
-  const [pickedDay, setDay] = useState("");
   const [payId, setPayId] = useState<number | null>(null);
   const [form, setForm] = useState(EMPTY);
 
-  const day = pickedDay || today.day || "Mon";
-  const todayClasses = TIMETABLE.filter((t) => t.day === today.day);
   const paid = students.filter((s) => s.status === "Paid");
   const pending = students.filter((s) => s.status === "Pending");
   const paying = students.find((s) => s.id === payId);
@@ -99,18 +97,6 @@ function TeacherPage() {
     window.open(`https://wa.me/91${digits.slice(-10)}?text=${encodeURIComponent(text)}`, "_blank");
   };
 
-  const classList = (list: typeof TIMETABLE) =>
-    list.length === 0 ? (
-      <p className={`${card} text-center font-bold`}>Is din koi class nahi hai 🎉</p>
-    ) : (
-      list.map((t) => (
-        <div key={t.day + t.time} className={`${card} mb-2`}>
-          <p className="font-bold">{info(t.inst).e} {t.inst} - {t.batch}</p>
-          <p className="text-xs text-gray-500">{t.day} • {t.time} • {t.count} Students</p>
-        </div>
-      ))
-    );
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-pink-50 to-blue-50 text-gray-900">
       <header className="bg-white/90 sticky top-0 z-20 border-b shadow-sm">
@@ -137,7 +123,7 @@ function TeacherPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
               {[
                 ["Total Students", students.length, "from-violet-500 to-purple-600"],
-                ["Today Present", students.filter((s) => s.present).length, "from-green-500 to-emerald-600"],
+                ["Paid Students", paid.length, "from-green-500 to-emerald-600"],
                 ["Fees Collected", rupees(total(paid)), "from-orange-400 to-pink-500"],
                 ["Fees Pending", rupees(total(pending)), "from-blue-500 to-cyan-500"],
               ].map(([label, value, color]) => (
@@ -156,11 +142,7 @@ function TeacherPage() {
                 </button>
               ))}
             </div>
-            <div className="grid lg:grid-cols-2 gap-4">
-              <section>
-                <h3 className="font-black mb-3">🗓️ Aaj Ka Time Table</h3>
-                {classList(todayClasses)}
-              </section>
+            <div className="grid gap-4">
               <section>
                 <h3 className="font-black mb-3">💰 Fees Pending</h3>
                 {pending.map((s) => (
@@ -221,30 +203,7 @@ function TeacherPage() {
           </>
         )}
 
-        {tab === "timetable" && (
-          <>
-            <div className="flex gap-2 overflow-x-auto pb-3">
-              {DAYS.map((d) => <Pill key={d} active={day === d} onClick={() => setDay(d)}>{d}</Pill>)}
-            </div>
-            {classList(TIMETABLE.filter((t) => t.day === day))}
-          </>
-        )}
-
-        {tab === "attendance" && (
-          <>
-            <h2 className="text-2xl font-black mb-3">Today’s Attendance ✅</h2>
-            {students.map((s) => (
-              <div key={s.id} className={`${card} mb-2 flex justify-between items-center gap-2`}>
-                <p className="font-bold text-sm">{s.name} <span className="font-normal text-gray-500">• {s.inst}</span></p>
-                <div className="flex gap-2">
-                  <button onClick={() => update(s.id, { present: true })} className={`px-3 py-2 rounded-full text-xs font-bold ${s.present ? "bg-green-600 text-white" : "bg-gray-100"}`}>Present</button>
-                  <button onClick={() => update(s.id, { present: false })} className={`px-3 py-2 rounded-full text-xs font-bold ${!s.present ? "bg-red-500 text-white" : "bg-gray-100"}`}>Absent</button>
-                </div>
-              </div>
-            ))}
-            <p className="text-center text-sm text-gray-600 mt-3">Attendance har click par save hoti hai</p>
-          </>
-        )}
+        {tab === "calendar" && <Calendar students={students} />}
 
         {tab === "tutorials" && (
           <div className="grid md:grid-cols-3 gap-3">
