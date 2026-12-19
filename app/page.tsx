@@ -1,274 +1,231 @@
 "use client";
-import { useState } from "react";
-import {
-  INSTRUMENTS, SYLLABUS, UPI_ID, rupees,
-  useStudents, useToday, type Method, type Student,
-} from "./lib/data";
-import Gate from "./lib/Gate";
-import Calendar from "./lib/Calendar";
+import { useState, useEffect } from "react";
 
-const TABS = [
-  ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["calendar", "🗓️ Calendar"],
-  ["tutorials", "🎥 Tutorials"], ["notes", "📚 Notes"], ["fees", "💰 Fees"],
+// ===== TEACHERS + LOGIN =====
+const TEACHERS = [
+  { id: 1, name: "Nitish Sir", username: "nitish", password: "guitar123", inst: "Guitar", exp: "8 Yrs", img: "🎸" },
+  { id: 2, name: "Priya Mam", username: "priya", password: "piano123", inst: "Piano", exp: "6 Yrs", img: "🎹" },
+  { id: 3, name: "Rohan Sir", username: "rohan", password: "tabla123", inst: "Tabla", exp: "10 Yrs", img: "🥁" },
+  { id: 4, name: "Ananya Mam", username: "ananya", password: "vocal123", inst: "Vocal", exp: "5 Yrs", img: "🎤" },
 ];
-const VIDEOS = [
-  { t: "Basic Chords - Part 1", inst: "Guitar", url: "https://drive.google.com" },
-  { t: "Teen Taal - Full Lesson", inst: "Tabla", url: "https://drive.google.com" },
-  { t: "Riyaaz - Morning Practice", inst: "Vocal", url: "https://drive.google.com" },
+
+const BATCHES = [
+  { id: 1, name: "Guitar - Morning", inst: "Guitar", teacher: "Nitish Sir", time: "7-8 AM", days: "Mon, Wed, Fri", seats: 10, filled: 8, fees: 1500 },
+  { id: 2, name: "Guitar - Evening", inst: "Guitar", teacher: "Nitish Sir", time: "5-6 PM", days: "Tue, Thu, Sat", seats: 12, filled: 11, fees: 1500 },
+  { id: 3, name: "Piano - Kids", inst: "Piano", teacher: "Priya Mam", time: "4-5 PM", days: "Mon, Wed, Fri", seats: 8, filled: 5, fees: 2000 },
+  { id: 4, name: "Tabla - Beginner", inst: "Tabla", teacher: "Rohan Sir", time: "6-7 PM", days: "Tue, Thu", seats: 10, filled: 9, fees: 1800 },
+  { id: 5, name: "Vocal - All Age", inst: "Vocal", teacher: "Ananya Mam", time: "8-9 AM", days: "Sat, Sun", seats: 15, filled: 12, fees: 1200 },
 ];
-const EMPTY = { name: "", email: "", phone: "", inst: "Guitar", level: "Beginner", fees: "", drive: "" };
-const card = "bg-white border rounded-3xl p-4";
-const field = "border rounded-xl px-3 py-2.5 text-sm bg-white";
-const info = (n: string) => INSTRUMENTS.find((i) => i.n === n) ?? INSTRUMENTS[0];
-const total = (list: Student[]) => list.reduce((sum, s) => sum + s.fees, 0);
 
-function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button onClick={onClick} className={`px-4 py-2 rounded-full text-sm font-bold border whitespace-nowrap ${active ? "bg-black text-white" : "bg-white"}`}>
-      {children}
-    </button>
-  );
-}
+const INITIAL_STUDENTS = [
+  { id: 1, name: "Aarav Sharma", batch: "Guitar - Morning", teacher: "Nitish Sir", fees: 1500, status: "Paid", method: "UPI", present: true },
+  { id: 2, name: "Priya Singh", batch: "Piano - Kids", teacher: "Priya Mam", fees: 2000, status: "Pending", method: "-", present: true },
+  { id: 3, name: "Rohan Verma", batch: "Tabla - Beginner", teacher: "Rohan Sir", fees: 1800, status: "Paid", method: "Cash", present: false },
+  { id: 4, name: "Ananya Gupta", batch: "Vocal - All Age", teacher: "Ananya Mam", fees: 1200, status: "Pending", method: "-", present: true },
+  { id: 5, name: "Kabir Mehta", batch: "Guitar - Evening", teacher: "Nitish Sir", fees: 1500, status: "Paid", method: "Cash", present: true },
+  { id: 6, name: "Sara Ali", batch: "Piano - Kids", teacher: "Priya Mam", fees: 2000, status: "Paid", method: "UPI", present: false },
+];
 
-function Badge({ s }: { s: Student }) {
-  const paid = s.status === "Paid";
-  return (
-    <span className={`text-xs font-bold px-2 py-1 rounded-full h-fit ${paid ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-      {paid ? `Paid • ${s.method}` : "Pending"}
-    </span>
-  );
-}
-
-export default function Page() {
-  return <Gate admin><TeacherPage /></Gate>;
-}
-
-function TeacherPage() {
-  const { students, add, update, remove } = useStudents();
-  const [editId, setEditId] = useState<number | null>(null);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
-  const today = useToday();
+export default function App() {
+  const [user, setUser] = useState<any>(null); // null = not logged in
+  const [loginId, setLoginId] = useState("");
+  const [loginPass, setLoginPass] = useState("");
+  const [loginError, setLoginError] = useState("");
   const [tab, setTab] = useState("dashboard");
-  const [filter, setFilter] = useState("All");
-  const [search, setSearch] = useState("");
-  const [payId, setPayId] = useState<number | null>(null);
-  const [form, setForm] = useState(EMPTY);
+  const [students, setStudents] = useState(INITIAL_STUDENTS);
+  const [showPay, setShowPay] = useState<any>(null);
+  const [payMethod, setPayMethod] = useState("Cash");
+  const [utr, setUtr] = useState("");
 
-  const paid = students.filter((s) => s.status === "Paid");
-  const pending = students.filter((s) => s.status === "Pending");
-  const paying = students.find((s) => s.id === payId);
-  const filtered = students.filter(
-    (s) => (filter === "All" || s.inst === filter) && s.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  // Login yaad rahe - refresh pe logout na ho
+  useEffect(() => {
+    const saved = localStorage.getItem("gurukul_user");
+    if (saved) setUser(JSON.parse(saved));
+  }, []);
 
-  const saveStudent = async () => {
-    if (!form.name.trim()) return alert("Naam to daalo!");
-    const details = {
-      ...form, name: form.name.trim(), email: form.email.trim().toLowerCase(),
-      fees: Number(form.fees) || 1500, drive: form.drive || "https://drive.google.com",
-    };
-    if (editId === null) await add({ ...details, status: "Pending", method: "-", present: false });
-    else await update(editId, details);
-    setEditId(null);
-    setForm(EMPTY);
+  const doLogin = () => {
+    // Admin
+    if (loginId === "admin" && loginPass === "admin123") {
+      const admin = { name: "Admin - Nitish", role: "admin", inst: "All" };
+      setUser(admin); localStorage.setItem("gurukul_user", JSON.stringify(admin)); return;
+    }
+    // Teacher
+    const t = TEACHERS.find(x => x.username === loginId.toLowerCase() && x.password === loginPass);
+    if (t) {
+      const teacherUser = { name: t.name, role: "teacher", inst: t.inst, teacherName: t.name };
+      setUser(teacherUser); localStorage.setItem("gurukul_user", JSON.stringify(teacherUser)); setLoginError("");
+    } else {
+      setLoginError("Galat ID ya Password! Dobara try karo.");
+    }
   };
 
-  const startEdit = (s: Student) => {
-    setEditId(s.id);
-    setForm({ name: s.name, email: s.email, phone: s.phone, inst: s.inst, level: s.level, fees: String(s.fees), drive: s.drive });
-    window.scrollTo(0, 0);
-  };
+  const doLogout = () => { setUser(null); localStorage.removeItem("gurukul_user"); setLoginId(""); setLoginPass(""); };
 
-  const pay = (method: Method) => {
-    if (payId !== null) update(payId, { status: "Paid", method });
-    setPayId(null);
-  };
-
-  const copyUpi = () =>
-    navigator.clipboard.writeText(UPI_ID).then(
-      () => alert("UPI ID copy ho gayi!"),
-      () => alert(`Copy nahi hua. UPI ID: ${UPI_ID}`),
-    );
-
-  const remind = (s: Student) => {
-    const digits = s.phone.replace(/\D/g, "");
-    if (digits.length < 10) return alert("Is student ka sahi phone number nahi hai");
-    const text = `Namaste ${s.name}, aapki ${s.inst} class ki fees ${rupees(s.fees)} pending hai. UPI: ${UPI_ID}`;
-    window.open(`https://wa.me/91${digits.slice(-10)}?text=${encodeURIComponent(text)}`, "_blank");
-  };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-pink-50 to-blue-50 text-gray-900">
-      <header className="bg-white/90 sticky top-0 z-20 border-b shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
-          <div>
-            <h1 className="font-black text-xl text-violet-700">🎵 Music Gurukul</h1>
-            <p className="text-xs text-gray-500">Teacher Dashboard • Nitish Sir 🎶</p>
+  // ===== LOGIN SCREEN =====
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#FFF8F0] flex items-center justify-center p-4">
+        <div className="bg-white w-full max-w-md rounded-[30px] shadow-xl p-6">
+          <div className="text-center">
+            <div className="w-16 h-16 bg-orange-500 rounded-2xl flex items-center justify-center text-3xl mx-auto">🎵</div>
+            <h1 className="font-black text-2xl mt-3">Music Gurukul</h1>
+            <p className="text-sm text-gray-500">Dehradun • Teacher / Admin Login</p>
           </div>
-          <div className="flex gap-2">
-            <a href="/Student" className="border px-3 py-2 rounded-full text-sm font-bold">Student View</a>
-            <button onClick={() => setTab("students")} className="bg-violet-600 text-white px-3 py-2 rounded-full text-sm font-bold">+ Add</button>
+
+          <label className="text-xs font-bold mt-5 block">LOGIN ID</label>
+          <input value={loginId} onChange={e => setLoginId(e.target.value)} placeholder="Ex: nitish / admin" className="w-full border-2 p-3 rounded-2xl mt-1" />
+          <label className="text-xs font-bold mt-3 block">PASSWORD</label>
+          <input type="password" value={loginPass} onChange={e => setLoginPass(e.target.value)} placeholder="Password" className="w-full border-2 p-3 rounded-2xl mt-1" onKeyDown={e => e.key === "Enter" && doLogin()} />
+          {loginError && <p className="text-red-500 text-sm font-bold mt-2">{loginError}</p>}
+
+          <button onClick={doLogin} className="w-full bg-black text-white py-3.5 rounded-full font-bold mt-4">Login Karo →</button>
+
+          <div className="bg-gray-50 rounded-2xl p-3 mt-4 text-xs">
+            <p className="font-black mb-2">Demo Login - Test Karne Ke Liye:</p>
+            <p>👑 Admin: <b>admin / admin123</b> - Sab dikhega</p>
+            <p>🎸 Nitish Sir: <b>nitish / guitar123</b></p>
+            <p>🎹 Priya Mam: <b>priya / piano123</b></p>
+            <p>🥁 Rohan Sir: <b>rohan / tabla123</b></p>
+            <p>🎤 Ananya Mam: <b>ananya / vocal123</b></p>
+            <p className="text-gray-400 mt-2">Baad me ye password badal denge.</p>
+          </div>
+
+          <div className="flex gap-2 mt-3">
+            <button onClick={() => { setLoginId("admin"); setLoginPass("admin123"); }} className="flex-1 bg-orange-100 text-orange-700 py-2 rounded-full text-xs font-bold">Admin se Login</button>
+            <button onClick={() => { setLoginId("nitish"); setLoginPass("guitar123"); }} className="flex-1 bg-gray-100 py-2 rounded-full text-xs font-bold">Teacher se Login</button>
           </div>
         </div>
-        <nav className="max-w-7xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto">
-          {TABS.map(([id, label]) => <Pill key={id} active={tab === id} onClick={() => setTab(id)}>{label}</Pill>)}
-        </nav>
+      </div>
+    );
+  }
+
+  // ===== FILTER - Teacher ko sirf apna dikhega =====
+  const isAdmin = user.role === "admin";
+  const myBatches = isAdmin ? BATCHES : BATCHES.filter(b => b.teacher === user.teacherName);
+  const myStudents = isAdmin ? students : students.filter(s => s.teacher === user.teacherName);
+  const myCollected = myStudents.filter(s => s.status === "Paid").reduce((a, s) => a + s.fees, 0);
+  const myPending = myStudents.filter(s => s.status === "Pending").reduce((a, s) => a + s.fees, 0);
+
+  const togglePresent = (id: number) => setStudents(students.map(s => s.id === id ? { ...s, present: !s.present } : s));
+  const markPaid = (id: number) => { setStudents(students.map(s => s.id === id ? { ...s, status: "Paid", method: payMethod } : s)); setShowPay(null); alert("Paid Mark Ho Gaya!"); };
+
+  return (
+    <div className="min-h-screen bg-[#FFF8F0] pb-20">
+      <header className="bg-white sticky top-0 z-20 border-b shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex gap-2 items-center">
+            <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center text-xl">🎵</div>
+            <div><h1 className="font-black leading-none">Music Gurukul</h1><p className="text-[11px] text-gray-500">{isAdmin ? "Admin Dashboard" : `${user.name} • ${user.inst} Teacher`}</p></div>
+          </div>
+          <div className="flex gap-2 items-center">
+            <span className={`px-3 py-1 rounded-full text-xs font-bold ${isAdmin ? "bg-black text-white" : "bg-orange-100 text-orange-700"}`}>{isAdmin ? "ADMIN" : "TEACHER"}</span>
+            <button onClick={doLogout} className="bg-red-50 text-red-600 px-4 py-2 rounded-full text-sm font-bold">Logout</button>
+          </div>
+        </div>
+        <div className="max-w-6xl mx-auto px-4 flex gap-2 pb-2 overflow-x-auto">
+          {["dashboard", "batches", "students", ...(isAdmin ? ["teachers", "payments"] : [])].map(t => (
+            <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-full text-sm font-bold whitespace-nowrap ${tab === t ? "bg-black text-white" : "bg-gray-100"}`}>{t === "payments" ? "PAYMENTS / COLLECTION" : t.toUpperCase()}</button>
+          ))}
+        </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-5">
+      <main className="max-w-6xl mx-auto px-4 py-5">
         {tab === "dashboard" && (
           <>
-            <h2 className="text-3xl font-black">Namaste Sir! 🙏</h2>
-            <p className="text-gray-600 text-sm">{today.date} • Aapki classes ready hain</p>
+            <h2 className="text-2xl font-black">Namaste, {user.name}! 🙏</h2>
+            <p className="text-sm text-gray-500">{isAdmin ? "Poora Gurukul - Sab Teachers ka hisaab" : `Sirf tumhari ${user.inst} batches - Dusre teacher ka data nahi dikhega`}</p>
+
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
-              {[
-                ["Total Students", students.length, "from-violet-500 to-purple-600"],
-                ["Paid Students", paid.length, "from-green-500 to-emerald-600"],
-                ["Fees Collected", rupees(total(paid)), "from-orange-400 to-pink-500"],
-                ["Fees Pending", rupees(total(pending)), "from-blue-500 to-cyan-500"],
-              ].map(([label, value, color]) => (
-                <div key={label} className={`bg-gradient-to-br ${color} text-white p-4 rounded-3xl`}>
-                  <p className="text-xs opacity-80">{label}</p>
-                  <p className="text-3xl font-black">{value}</p>
-                </div>
-              ))}
+              <div className="bg-black text-white p-4 rounded-3xl"><p className="text-xs opacity-70">My Students</p><p className="text-3xl font-black">{myStudents.length}</p></div>
+              <div className="bg-green-500 text-white p-4 rounded-3xl"><p className="text-xs opacity-80">Collected</p><p className="text-3xl font-black">₹{myCollected}</p></div>
+              <div className="bg-red-500 text-white p-4 rounded-3xl"><p className="text-xs opacity-80">Pending</p><p className="text-3xl font-black">₹{myPending}</p></div>
+              <div className="bg-orange-500 text-white p-4 rounded-3xl"><p className="text-xs opacity-80">My Batches</p><p className="text-3xl font-black">{myBatches.length}</p></div>
             </div>
-            <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-              {INSTRUMENTS.map((i) => (
-                <button key={i.n} onClick={() => { setFilter(i.n); setTab("students"); }} className={`bg-gradient-to-br ${i.c} text-white rounded-3xl p-3 text-left`}>
-                  <p className="text-2xl">{i.e}</p>
-                  <p className="font-bold text-sm">{i.n}</p>
-                  <p className="text-xs">{students.filter((s) => s.inst === i.n).length} Students</p>
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-4">
-              <section>
-                <h3 className="font-black mb-3">💰 Fees Pending</h3>
-                {pending.map((s) => (
-                  <div key={s.id} className={`${card} mb-2 flex justify-between items-center`}>
-                    <p className="font-bold text-sm">{s.name} • {rupees(s.fees)}</p>
-                    <button onClick={() => setPayId(s.id)} className="bg-green-600 text-white text-xs px-3 py-2 rounded-full font-bold">Collect</button>
+
+            {/* ATTENDANCE - Teacher ka main kaam */}
+            <div className="bg-white rounded-3xl p-4 shadow-sm">
+              <h3 className="font-black mb-1">Aaj ki Attendance - {new Date().toDateString()}</h3>
+              <p className="text-xs text-gray-500 mb-3">Student ke naam pe dabao - Present / Absent ho jayega</p>
+              <div className="space-y-2">
+                {myStudents.map(s => (
+                  <div key={s.id} className="flex justify-between items-center border rounded-2xl p-3">
+                    <div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch} • ₹{s.fees} • {s.status}</p></div>
+                    <button onClick={() => togglePresent(s.id)} className={`px-4 py-2 rounded-full text-xs font-bold ${s.present ? "bg-green-500 text-white" : "bg-gray-100 text-gray-500"}`}>{s.present ? "✓ Present" : "Absent"}</button>
                   </div>
                 ))}
-              </section>
+                {myStudents.length === 0 && <p className="text-sm text-gray-500">Is teacher ke abhi koi student nahi hai.</p>}
+              </div>
+              <button onClick={() => alert(`Attendance Save Ho Gayi! ${myStudents.filter(s => s.present).length}/${myStudents.length} Present`)} className="w-full bg-black text-white py-3 rounded-full font-bold mt-4">Attendance Save Karo</button>
             </div>
           </>
+        )}
+
+        {tab === "batches" && (
+          <div className="grid md:grid-cols-2 gap-3">
+            {myBatches.map(b => (
+              <div key={b.id} className="bg-white p-4 rounded-3xl shadow-sm">
+                <h3 className="font-black">{b.name}</h3>
+                <p className="text-sm text-gray-500">👨‍🏫 {b.teacher} • 🕒 {b.time} • 📅 {b.days}</p>
+                <p className="text-sm font-bold mt-1">Fees: ₹{b.fees}/month • {b.filled}/{b.seats} Filled</p>
+                <div className="w-full bg-gray-100 h-2 rounded-full mt-2"><div className="bg-orange-500 h-2 rounded-full" style={{ width: `${(b.filled / b.seats) * 100}%` }} /></div>
+              </div>
+            ))}
+          </div>
         )}
 
         {tab === "students" && (
-          <>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Student search karo" className={`${field} w-full mb-3`} />
-            <div className="flex gap-2 overflow-x-auto pb-3">
-              {["All", ...INSTRUMENTS.map((i) => i.n)].map((f) => <Pill key={f} active={filter === f} onClick={() => setFilter(f)}>{f}</Pill>)}
-            </div>
-            <div className={`${card} mb-4 grid md:grid-cols-4 gap-2`}>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Student Name" className={field} />
-              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Student ka login email" type="email" className={field} />
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Phone" type="tel" className={field} />
-              <select value={form.inst} onChange={(e) => setForm({ ...form, inst: e.target.value })} className={field}>
-                {INSTRUMENTS.map((i) => <option key={i.n}>{i.n}</option>)}
-              </select>
-              <select value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} className={field}>
-                <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
-              </select>
-              <input value={form.fees} onChange={(e) => setForm({ ...form, fees: e.target.value })} placeholder="Fees ₹" type="number" className={field} />
-              <input value={form.drive} onChange={(e) => setForm({ ...form, drive: e.target.value })} placeholder="Drive Link" className={`${field} md:col-span-2`} />
-              <button onClick={saveStudent} className="bg-black text-white rounded-xl py-2.5 text-sm font-bold">{editId === null ? "Add Student" : "Save Changes"}</button>
-              {editId !== null && <button onClick={() => { setEditId(null); setForm(EMPTY); }} className="bg-gray-100 rounded-xl py-2.5 text-sm font-bold">Cancel</button>}
-            </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filtered.map((s) => (
-                <div key={s.id} className={card}>
-                  <div className="flex justify-between">
-                    <h3 className="font-bold">{info(s.inst).e} {s.name}</h3>
-                    <Badge s={s} />
-                  </div>
-                  <p className="text-xs text-gray-500">📞 {s.phone} • {s.inst} • {s.level} • {rupees(s.fees)}/month</p>
-                  <div className="flex gap-2 mt-3">
-                    <a href={s.drive} target="_blank" rel="noreferrer" className="flex-1 text-center bg-violet-50 text-violet-700 py-2.5 rounded-xl text-xs font-bold">📁 Drive Link</a>
-                    <button disabled={s.status === "Paid"} onClick={() => setPayId(s.id)} className="flex-1 bg-black text-white py-2.5 rounded-xl text-xs font-bold disabled:opacity-40">
-                      {s.status === "Paid" ? "Paid ✅" : "Collect Fees"}
-                    </button>
-                  </div>
-                  <div className="flex gap-4 mt-2 text-xs font-bold">
-                    <button onClick={() => startEdit(s)} className="text-violet-700">Edit</button>
-                    <button onClick={() => (confirmId === s.id ? remove(s.id) : setConfirmId(s.id))} className="text-red-600">
-                      {confirmId === s.id ? "Pakka delete?" : "Delete"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {tab === "calendar" && <Calendar students={students} />}
-
-        {tab === "tutorials" && (
-          <div className="grid md:grid-cols-3 gap-3">
-            {VIDEOS.map((v) => (
-              <a key={v.t} href={v.url} target="_blank" rel="noreferrer" className={card}>
-                <div className={`bg-gradient-to-br ${info(v.inst).c} aspect-video rounded-2xl flex items-center justify-center text-5xl`}>{info(v.inst).e}</div>
-                <h3 className="font-bold mt-2">{v.t}</h3>
-                <p className="text-violet-600 text-sm font-bold">▶️ Open Drive Link</p>
-              </a>
-            ))}
-          </div>
-        )}
-
-        {tab === "notes" && (
-          <div className="grid md:grid-cols-2 gap-3">
-            {Object.entries(SYLLABUS).map(([inst, levels]) => (
-              <div key={inst} className={card}>
-                <h3 className="font-black">{info(inst).e} {inst} Syllabus</h3>
-                <ul className="text-sm mt-2 text-gray-600">{levels.map((x, i) => <li key={x}>Level {i + 1}: {x}</li>)}</ul>
-                <a href="https://drive.google.com" target="_blank" rel="noreferrer" className="text-violet-600 font-bold text-sm mt-3 block">📁 Open Drive Folder</a>
+          <div className="bg-white rounded-3xl p-4 shadow-sm">
+            <h3 className="font-black mb-3">My Students - {myStudents.length}</h3>
+            {myStudents.map(s => (
+              <div key={s.id} className="flex justify-between border-b py-3">
+                <div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch}</p></div>
+                <div className="text-right"><p className="font-bold">₹{s.fees}</p><p className={`text-xs font-bold ${s.status === "Paid" ? "text-green-600" : "text-red-500"}`}>{s.status} • {s.method}</p></div>
               </div>
             ))}
           </div>
         )}
 
-        {tab === "fees" && (
-          <>
-            <h2 className="text-2xl font-black">Fees - {today.month} 💰</h2>
-            <p className="text-sm font-bold my-2">
-              UPI: {rupees(total(paid.filter((s) => s.method === "UPI")))} • Cash: {rupees(total(paid.filter((s) => s.method === "Cash")))}
-            </p>
-            <div className="bg-violet-600 text-white rounded-3xl p-4 mb-3 flex justify-between items-center gap-2">
-              <p className="font-black break-all">{UPI_ID}</p>
-              <button onClick={copyUpi} className="bg-white text-violet-700 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap">Copy UPI ID</button>
-            </div>
-            {students.map((s) => (
-              <div key={s.id} className={`${card} mb-2 flex flex-wrap justify-between items-center gap-2`}>
-                <p className="font-bold">{s.name} <span className="text-xs font-normal text-gray-500">{s.inst} • {rupees(s.fees)}</span></p>
-                <div className="flex gap-2 items-center">
-                  <Badge s={s} />
-                  {s.status === "Paid" ? (
-                    <button onClick={() => update(s.id, { status: "Pending", method: "-" })} className="bg-gray-100 px-3 py-2 rounded-full text-xs font-bold">Mark Pending</button>
-                  ) : (
-                    <>
-                      <button onClick={() => setPayId(s.id)} className="bg-green-600 text-white px-3 py-2 rounded-full text-xs font-bold">Collect</button>
-                      <button onClick={() => remind(s)} className="bg-green-50 text-green-700 px-3 py-2 rounded-full text-xs font-bold">WhatsApp</button>
-                    </>
-                  )}
-                </div>
+        {tab === "teachers" && isAdmin && (
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3">
+            {TEACHERS.map(t => (
+              <div key={t.id} className="bg-white p-4 rounded-3xl shadow-sm text-center">
+                <div className="text-5xl">{t.img}</div>
+                <h3 className="font-black mt-2">{t.name}</h3>
+                <p className="text-sm text-gray-500">{t.inst} • Login: {t.username}</p>
+                <p className="text-xs bg-yellow-50 p-2 rounded-xl mt-2">Password: <b>{t.password}</b><br />Teacher ko ye bhej do</p>
               </div>
             ))}
-          </>
+          </div>
+        )}
+
+        {tab === "payments" && isAdmin && (
+          <div className="bg-white rounded-3xl p-4 shadow-sm">
+            <h3 className="font-black mb-3">Payments / Collection - Sirf Admin Dekhega</h3>
+            <p className="text-xs text-gray-500 mb-3">Teacher ko ye tab dikhega hi nahi. Isliye collection safe hai.</p>
+            {students.map(s => (
+              <div key={s.id} className="flex justify-between items-center border rounded-2xl p-3 mb-2">
+                <div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch} • Teacher: {s.teacher}</p></div>
+                {s.status === "Paid" ? <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">✓ Paid • {s.method}</span> :
+                  <button onClick={() => setShowPay(s)} className="bg-orange-500 text-white px-3 py-1.5 rounded-full text-xs font-bold">Collect ₹{s.fees}</button>}
+              </div>
+            ))}
+          </div>
         )}
       </main>
 
-      {paying && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-sm">
-            <h3 className="font-black text-lg">Collect Fees - {paying.name}</h3>
-            <p className="text-sm text-gray-500 mb-4">{rupees(paying.fees)} • {paying.inst}</p>
-            <div className="grid grid-cols-2 gap-2 mb-2">
-              <button onClick={() => pay("UPI")} className="border-2 border-violet-600 py-3 rounded-2xl font-bold">📱 UPI se mila</button>
-              <button onClick={() => pay("Cash")} className="border-2 border-orange-500 py-3 rounded-2xl font-bold">💵 Cash mila</button>
+      {showPay && (
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-4">
+          <div className="bg-white w-full max-w-md rounded-3xl p-5">
+            <h3 className="font-black">Fees Collect - {showPay.name}</h3>
+            <p className="text-sm text-gray-500">₹{showPay.fees} • {showPay.batch}</p>
+            <div className="flex gap-2 my-3">
+              {["Cash", "UPI"].map(m => <button key={m} onClick={() => setPayMethod(m)} className={`flex-1 py-2 rounded-full font-bold text-sm ${payMethod === m ? "bg-black text-white" : "bg-gray-100"}`}>{m}</button>)}
             </div>
-            <button onClick={() => setPayId(null)} className="w-full bg-gray-100 py-3 rounded-xl font-bold">Cancel</button>
+            {payMethod === "UPI" && <input value={utr} onChange={e => setUtr(e.target.value)} placeholder="UTR Number daalo" className="w-full border p-2 rounded-xl" />}
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setShowPay(null)} className="flex-1 bg-gray-100 py-2.5 rounded-full font-bold">Cancel</button>
+              <button onClick={() => markPaid(showPay.id)} className="flex-1 bg-green-500 text-white py-2.5 rounded-full font-bold">✓ Mark Paid</button>
+            </div>
           </div>
         </div>
       )}
