@@ -68,6 +68,8 @@ export default function App() {
   const [timer, setTimer] = useState(0);
   const [timerOn, setTimerOn] = useState(false);
   const fileRef = useRef(null);
+  const audioRef = useRef(null);
+  const metroRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -95,6 +97,43 @@ export default function App() {
     if (timerOn) iv = setInterval(() => setTimer((t) => t + 1), 1000);
     return () => clearInterval(iv);
   }, [timerOn]);
+
+  // Metronome - BPM change hone pe speed bhi badle
+  useEffect(() => {
+    if (isPlaying) {
+      clearInterval(metroRef.current);
+      metroRef.current = setInterval(() => playClick(), 60000 / bpm);
+    }
+  }, [bpm]);
+
+  function playClick() {
+    try {
+      if (!audioRef.current) {
+        audioRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      const ctx = audioRef.current;
+      if (ctx.state === "suspended") ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 1000;
+      gain.gain.value = 0.6;
+      osc.start();
+      osc.stop(ctx.currentTime + 0.06);
+    } catch (e) {}
+  }
+
+  function toggleMetronome() {
+    if (isPlaying) {
+      clearInterval(metroRef.current);
+      setIsPlaying(false);
+    } else {
+      playClick();
+      metroRef.current = setInterval(() => playClick(), 60000 / bpm);
+      setIsPlaying(true);
+    }
+  }
 
   function doLogin() {
     if (loginId === "admin" && loginPass === "admin123") {
@@ -162,6 +201,7 @@ export default function App() {
     if (!newDrive.title || !newDrive.link) { alert("Title + Link daalo"); return; }
     setDriveLinks([...driveLinks, { id: Date.now(), title: newDrive.title, inst: newDrive.inst, link: newDrive.link, type: "Link" }]);
     setShowDrive(false);
+    setNewDrive({ title: "", inst: "Guitar", link: "" });
   }
 
   function addClass() {
@@ -243,10 +283,19 @@ export default function App() {
         <div className="bg-white w-full max-w-md rounded-[30px] p-6 text-center">
           <div className="text-5xl">🎵</div>
           <h1 className="font-black text-2xl mt-2">Music Gurukul</h1>
+          <p className="text-xs text-gray-500">Dehradun - Admin / Teacher Login</p>
           <input value={loginId} onChange={(e) => setLoginId(e.target.value)} placeholder="admin / nitish" className="w-full border-2 p-3 rounded-2xl mt-5" />
           <input type="password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} placeholder="admin123" className="w-full border-2 p-3 rounded-2xl mt-2" onKeyDown={(e) => { if (e.key === "Enter") doLogin(); }} />
           {loginError && <p className="text-red-500 text-sm font-bold mt-2">{loginError}</p>}
           <button onClick={doLogin} className="w-full bg-black text-white py-3.5 rounded-full font-bold mt-4">Login</button>
+          <div className="bg-gray-50 rounded-2xl p-3 mt-4 text-xs text-left">
+            <p className="font-black">Demo:</p>
+            <p>Admin: admin / admin123</p>
+            <p>Nitish: nitish / guitar123</p>
+            <p>Priya: priya / piano123</p>
+            <p>Rohan: rohan / tabla123</p>
+            <p>Ananya: ananya / vocal123</p>
+          </div>
         </div>
       </div>
     );
@@ -305,13 +354,17 @@ export default function App() {
           <button onClick={() => setShowAdd(true)} className="bg-black text-white px-3 py-2 rounded-full text-xs font-bold flex-1">+ New Student</button>
           <button onClick={() => setShowClass(true)} className="bg-purple-600 text-white px-3 py-2 rounded-full text-xs font-bold flex-1">+ Class Assign</button>
         </div>
+        <div className="max-w-6xl mx-auto px-4 pb-3">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Student dhoondo..." className="w-full border p-2.5 rounded-full text-sm" />
+        </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-5">
         {tab === "dashboard" && (
           <div>
             <h2 className="text-2xl font-black">Namaste, {user.name}!</h2>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
+            <p className="text-xs text-gray-500">Auto-Save ON hai - Data nahi udega</p>
+            <div className="flex flex-col gap-3 my-4">
               <div className="bg-black text-white p-4 rounded-3xl"><p className="text-xs opacity-70">Students</p><p className="text-3xl font-black">{myStudents.length}</p></div>
               <div className="bg-purple-600 text-white p-4 rounded-3xl"><p className="text-xs">My Classes</p><p className="text-3xl font-black">{myClasses.length}</p></div>
               <div className="bg-green-500 text-white p-4 rounded-3xl"><p className="text-xs">Collected</p><p className="text-3xl font-black">Rs {collected}</p></div>
@@ -319,7 +372,8 @@ export default function App() {
             </div>
             <div className="bg-white rounded-3xl p-4 shadow-sm">
               <h3 className="font-black text-lg">Attendance - {new Date().toDateString()}</h3>
-              <div className="space-y-2 mt-3">
+              <p className="text-xs text-gray-500">Student ke saamne wala button dabao - Present / Absent hoga</p>
+              <div className="flex flex-col gap-2 mt-3">
                 {myStudents.map((s) => (
                   <div key={s.id} className="flex justify-between items-center border rounded-2xl p-3">
                     <div onClick={() => setSelectedStudent(s)} className="cursor-pointer">
@@ -332,6 +386,7 @@ export default function App() {
                     </div>
                   </div>
                 ))}
+                {myStudents.length === 0 && <p className="text-sm text-gray-500">Koi student nahi. + New Student se add karo.</p>}
               </div>
               <button onClick={() => alert("Attendance Save Ho Gayi!")} className="w-full bg-black text-white py-3 rounded-full font-bold mt-4">Attendance Save Karo</button>
             </div>
@@ -345,16 +400,17 @@ export default function App() {
               <button onClick={() => setShowClass(true)} className="bg-purple-600 text-white px-4 py-2.5 rounded-full text-sm font-bold">+ Class Assign Karo</button>
             </div>
             <p className="text-sm text-gray-500 mt-1">{isAdmin ? "Admin - Kisi bhi teacher ko assign kar sakte ho" : "Teacher - Tum khud apni class assign kar sakte ho"}</p>
-            <div className="grid md:grid-cols-2 gap-3 mt-4">
+            <div className="flex flex-col gap-3 mt-4">
               {myClasses.map((c) => (
                 <div key={c.id} className="bg-white p-4 rounded-3xl shadow-sm">
-                  <h3 className="font-black">{c.title}</h3>
+                  <div className="flex justify-between"><h3 className="font-black">{c.title}</h3><span className="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-bold">{c.status}</span></div>
                   <p className="text-sm text-gray-600">Teacher: {c.teacher}</p>
                   <p className="text-sm text-gray-600">Batch: {c.batch}</p>
                   <p className="text-sm text-gray-600">{c.day}, {c.date} {c.month} - {c.time}</p>
                   <button onClick={() => setClasses(classes.filter((x) => x.id !== c.id))} className="bg-red-50 text-red-600 px-3 py-1.5 rounded-full text-xs font-bold mt-3">Cancel Class</button>
                 </div>
               ))}
+              {myClasses.length === 0 && <p className="bg-white p-4 rounded-3xl text-sm text-gray-500">Koi class nahi hai. + Class Assign Karo se banao.</p>}
             </div>
           </div>
         )}
@@ -394,17 +450,18 @@ export default function App() {
               </div>
               <button onClick={() => { setCalMonth("All"); setCalDay("All"); setCalDate("All"); }} className="bg-gray-100 px-4 py-2 rounded-full text-xs font-bold self-end">Reset</button>
             </div>
-            <div className="grid grid-cols-7 gap-2 mt-3">
+            <p className="text-xs text-gray-500 mt-2">Showing: {myClasses.length} classes</p>
+            <div className="flex flex-col gap-3 mt-3">
               {DAYS.map((d) => (
-                <div key={d} className="bg-white rounded-2xl p-2 shadow-sm min-h-[140px]">
-                  <p className="font-black text-center text-sm border-b pb-1">{d}</p>
+                <div key={d} className="bg-white rounded-3xl p-4 shadow-sm">
+                  <p className="font-black border-b pb-1">{d}</p>
                   {myClasses.filter((c) => c.day === d).map((c) => (
-                    <div key={c.id} className="bg-purple-100 rounded-lg p-1.5 mt-1.5">
-                      <p className="text-[11px] font-bold">{c.title}</p>
-                      <p className="text-[10px]">{c.date} {c.month} - {c.time}</p>
-                      <p className="text-[10px]">{c.teacher}</p>
+                    <div key={c.id} className="bg-purple-100 rounded-xl p-2 mt-2">
+                      <p className="text-sm font-bold">{c.title}</p>
+                      <p className="text-xs">{c.date} {c.month} - {c.time} - {c.teacher}</p>
                     </div>
                   ))}
+                  {myClasses.filter((c) => c.day === d).length === 0 && <p className="text-xs text-gray-400 mt-2">No Class</p>}
                 </div>
               ))}
             </div>
@@ -414,16 +471,38 @@ export default function App() {
         {tab === "practice" && (
           <div>
             <h2 className="text-2xl font-black">Practice Room</h2>
-            <div className="grid md:grid-cols-2 gap-3 mt-4">
-              <div className="bg-black text-white p-5 rounded-3xl text-center">
-                <h3 className="font-black">METRONOME - {bpm} BPM</h3>
-                <input type="range" min={40} max={200} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="w-full mt-3" />
-                <button onClick={() => setIsPlaying(!isPlaying)} className="w-full bg-orange-500 py-3 rounded-full font-bold mt-4">{isPlaying ? "Stop" : "Start"}</button>
+            <p className="text-sm text-gray-500">Sab ek ke neeche ek - Pehle jaisa</p>
+            <div className="bg-black text-white p-5 rounded-3xl text-center mt-4">
+              <h3 className="font-black">METRONOME - {bpm} BPM</h3>
+              <div className="flex justify-center gap-2 my-4">
+                <div className={isPlaying ? "w-4 h-4 bg-red-500 rounded-full animate-ping" : "w-4 h-4 bg-gray-600 rounded-full"}></div>
+                <div className={isPlaying ? "w-4 h-4 bg-orange-500 rounded-full animate-ping" : "w-4 h-4 bg-gray-600 rounded-full"}></div>
+                <div className={isPlaying ? "w-4 h-4 bg-green-500 rounded-full animate-ping" : "w-4 h-4 bg-gray-600 rounded-full"}></div>
               </div>
-              <div className="bg-white p-5 rounded-3xl text-center">
-                <h3 className="font-black">TIMER - {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, "0")}</h3>
-                <button onClick={() => setTimerOn(!timerOn)} className="w-full bg-black text-white py-3 rounded-full font-bold mt-4">{timerOn ? "Pause" : "Start Practice"}</button>
+              <p className="text-6xl font-black">{bpm}</p>
+              <input type="range" min={40} max={200} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="w-full mt-3" />
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => setBpm(60)} className="bg-white/20 px-3 py-1 rounded-full text-xs flex-1">Slow 60</button>
+                <button onClick={() => setBpm(80)} className="bg-white/20 px-3 py-1 rounded-full text-xs flex-1">Normal 80</button>
+                <button onClick={() => setBpm(120)} className="bg-white/20 px-3 py-1 rounded-full text-xs flex-1">Fast 120</button>
               </div>
+              <button onClick={() => toggleMetronome()} className="w-full bg-orange-500 py-3 rounded-full font-bold mt-4">{isPlaying ? "Stop Metronome" : "Start Metronome - Tick Bajega"}</button>
+              <p className="text-[11px] text-gray-400 mt-2">Pehli baar Allow mangega to Allow kar dena. Phone silent pe na ho.</p>
+            </div>
+            <div className="bg-white p-5 rounded-3xl text-center mt-3 shadow-sm">
+              <h3 className="font-black">TIMER - {Math.floor(timer / 60)}:{String(timer % 60).padStart(2, "0")}</h3>
+              <p className="text-xs text-gray-500">Target: 30 min daily</p>
+              <button onClick={() => setTimerOn(!timerOn)} className="w-full bg-black text-white py-3 rounded-full font-bold mt-4">{timerOn ? "Pause" : "Start Practice"}</button>
+              <button onClick={() => { setTimer(0); setTimerOn(false); alert("Practice Log Save Ho Gaya!"); }} className="w-full bg-green-500 text-white py-3 rounded-full font-bold mt-2">Practice Complete</button>
+            </div>
+            <div className="bg-white rounded-3xl p-4 shadow-sm mt-3">
+              <h3 className="font-black">Practice Leaderboard</h3>
+              {myStudents.map((s) => (
+                <div key={s.id} className="flex justify-between border-b py-3">
+                  <div><p className="font-bold">{s.name} - {s.level}</p><p className="text-xs text-gray-500">Streak: {s.streak} days</p></div>
+                  <p className="font-bold">{s.practiceMin} min</p>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -431,12 +510,15 @@ export default function App() {
         {tab === "progress" && (
           <div>
             <h2 className="text-2xl font-black">Progress</h2>
-            <div className="grid md:grid-cols-2 gap-3 mt-4">
+            <p className="text-sm text-gray-500">Har student ek ke neeche ek</p>
+            <div className="flex flex-col gap-3 mt-4">
               {myStudents.map((s) => (
                 <div key={s.id} className="bg-white p-4 rounded-3xl shadow-sm">
-                  <h3 className="font-black">{s.name} - {s.level}</h3>
-                  <p className="text-xs text-gray-500">Pitch {s.pitch}% - Rhythm {s.rhythm}% - Technique {s.technique}% - Expression {s.expression}%</p>
+                  <div className="flex justify-between"><h3 className="font-black">{s.name}</h3><span className="bg-purple-100 text-purple-700 px-2 py-1 rounded-full text-xs font-bold">{s.level}</span></div>
+                  <p className="text-xs text-gray-500 mt-1">Repertoire: {s.repertoire}</p>
+                  <p className="text-xs mt-2">Pitch {s.pitch}% - Rhythm {s.rhythm}% - Technique {s.technique}% - Expression {s.expression}%</p>
                   <div className="w-full bg-gray-100 h-2 rounded-full mt-2"><div className="bg-orange-500 h-2 rounded-full" style={{ width: s.pitch + "%" }} /></div>
+                  <button onClick={() => setSelectedStudent(s)} className="w-full bg-black text-white py-2 rounded-full text-xs font-bold mt-3">Parent Report Dekho</button>
                 </div>
               ))}
             </div>
@@ -451,12 +533,14 @@ export default function App() {
             </div>
             <div className="bg-white rounded-3xl p-4 shadow-sm">
               <h3 className="font-black mb-3">All Students - {myStudents.length}</h3>
-              {myStudents.map((s) => (
-                <div key={s.id} onClick={() => setSelectedStudent(s)} className="flex justify-between border-b py-3 cursor-pointer">
-                  <div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch} - {s.email} - {s.phone}</p></div>
-                  <div className="text-right"><p className="font-bold">Rs {s.fees}</p><p className="text-xs font-bold">{s.status}</p></div>
-                </div>
-              ))}
+              <div className="flex flex-col gap-2">
+                {myStudents.map((s) => (
+                  <div key={s.id} onClick={() => setSelectedStudent(s)} className="flex justify-between border-b py-3 cursor-pointer">
+                    <div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch} - {s.email} - {s.phone}</p></div>
+                    <div className="text-right"><p className="font-bold">Rs {s.fees}</p><p className="text-xs font-bold">{s.status}</p></div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -464,7 +548,7 @@ export default function App() {
         {tab === "drive" && (
           <div>
             <h3 className="font-black mb-3">Drive Material</h3>
-            <div className="grid md:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-3">
               {myDrive.map((d) => (
                 <a key={d.id} href={d.link} target="_blank" className="bg-white p-4 rounded-3xl shadow-sm block">
                   <h4 className="font-black">{d.title}</h4>
@@ -476,14 +560,16 @@ export default function App() {
         )}
 
         {tab === "events" && <div><h2 className="text-2xl font-black">Events</h2><p className="text-sm mt-2">Winter Recital - 28 Dec - Trinity Exam - 15 Jan</p></div>}
-        {tab === "teachers" && isAdmin && <div className="grid md:grid-cols-4 gap-3">{TEACHERS.map((t) => (<div key={t.id} className="bg-white p-4 rounded-3xl text-center"><div className="text-5xl">{t.img}</div><h3 className="font-black mt-2">{t.name}</h3><p className="text-sm text-gray-500">{t.inst}</p></div>))}</div>}
-        {tab === "payments" && isAdmin && <div className="bg-white rounded-3xl p-4 shadow-sm"><h3 className="font-black mb-3">Payments - UPI ID: {UPI_ID}</h3>{students.map((s) => (<div key={s.id} className="flex justify-between items-center border rounded-2xl p-3 mb-2"><div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch}</p></div>{s.status === "Paid" ? <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">Paid</span> : <button onClick={() => { setShowPay(s); setPayMethod("UPI"); }} className="bg-orange-500 text-white px-3 py-1.5 rounded-full text-xs font-bold">UPI Collect Rs {s.fees}</button>}</div>))}</div>}
+        {tab === "teachers" && isAdmin && <div className="flex flex-col gap-3">{TEACHERS.map((t) => (<div key={t.id} className="bg-white p-4 rounded-3xl text-center"><div className="text-5xl">{t.img}</div><h3 className="font-black mt-2">{t.name}</h3><p className="text-sm text-gray-500">{t.inst}</p></div>))}</div>}
+        {tab === "payments" && isAdmin && <div className="bg-white rounded-3xl p-4 shadow-sm"><h3 className="font-black mb-3">Payments - UPI ID: {UPI_ID}</h3><div className="flex flex-col gap-2">{students.map((s) => (<div key={s.id} className="flex justify-between items-center border rounded-2xl p-3"><div><p className="font-bold">{s.name}</p><p className="text-xs text-gray-500">{s.batch}</p></div>{s.status === "Paid" ? <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">Paid</span> : <button onClick={() => { setShowPay(s); setPayMethod("UPI"); }} className="bg-orange-500 text-white px-3 py-1.5 rounded-full text-xs font-bold">UPI Collect Rs {s.fees}</button>}</div>))}</div></div>}
+        {tab === "batches" && <div className="flex flex-col gap-3">{myBatches.map((b) => (<div key={b.id} className="bg-white p-4 rounded-3xl shadow-sm"><h3 className="font-black">{b.name}</h3><p className="text-sm text-gray-500">{b.teacher} - {b.time}</p></div>))}</div>}
       </main>
 
       {showClass && (
         <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-4 overflow-y-auto">
           <div className="bg-white w-full max-w-md rounded-3xl p-5 my-4">
             <h3 className="font-black text-lg">Class Assign Karo</h3>
+            <p className="text-xs text-gray-500">{isAdmin ? "Admin - Kisi bhi teacher ko assign kar sakte ho" : "Teacher - Tum khud assign kar rahe ho"}</p>
             <input value={newClass.title} onChange={(e) => setNewClass({ ...newClass, title: e.target.value })} placeholder="Ex: Guitar Extra Class" className="w-full border p-2.5 rounded-xl mt-3" />
             {isAdmin && (
               <select value={newClass.teacher} onChange={(e) => setNewClass({ ...newClass, teacher: e.target.value })} className="w-full border p-2.5 rounded-xl mt-2">
