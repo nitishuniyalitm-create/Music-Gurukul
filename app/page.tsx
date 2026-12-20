@@ -4,14 +4,16 @@ import {
   DAYS, INSTRUMENTS, SYLLABUS, TIMETABLE, UPI_ID, rupees,
   useStudents, useToday, type Method, type Student,
 } from "./lib/data";
+import { CalendarTab, ClassesTab, DriveMaterial, EventsTab, PracticeTab, ProgressTab, ReportModal, useExtras } from "./Extra";
 
 // DEMO LOGIN: abhi admin hai. Real login aane par yahan role set hoga ("student" = sirf Student View).
 const DEMO_ROLE: "admin" | "student" = "admin";
 
 const TABS = [
   ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["timetable", "🗓️ Time Table"],
-  ["attendance", "✅ Attendance"], ["drive", "📁 Drive"], ["tutorials", "🎥 Tutorials"],
-  ["notes", "📚 Notes"], ["fees", "💰 Fees"], ["studentview", "🎓 Student View"],
+  ["attendance", "✅ Attendance"], ["classes", "📚 Classes"], ["practice", "🎯 Practice Room"],
+  ["progress", "📈 Progress"], ["calendar", "📅 Calendar"], ["drive", "📁 Drive"], ["events", "🏆 Events"],
+  ["tutorials", "🎥 Tutorials"], ["notes", "📚 Notes"], ["fees", "💰 Fees"], ["studentview", "🎓 Student View"],
 ];
 const VIDEOS = [
   { t: "Basic Chords - Part 1", inst: "Guitar", url: "https://drive.google.com" },
@@ -114,6 +116,8 @@ function StudentPanel({ s, date }: { s: Student; date: string }) {
 export default function TeacherPage() {
   const { students, setStudents, update } = useStudents();
   const today = useToday();
+  const x = useExtras();
+  const [report, setReport] = useState<Student | null>(null);
   const [tab, setTab] = useState(DEMO_ROLE === "admin" ? "dashboard" : "studentview");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
@@ -345,7 +349,8 @@ export default function TeacherPage() {
 
         {tab === "drive" && (
           <>
-            <h2 className="text-2xl font-black mb-1">Drive Links 📁</h2>
+            <h2 className="text-2xl font-black mb-3">Drive 📁</h2>
+            <DriveMaterial x={x} />
             <p className="text-sm text-gray-600 mb-3">Har student ka Drive folder yahan se badlo. Link apne aap save hota hai.</p>
             <div className="grid md:grid-cols-2 gap-3">
               {INSTRUMENTS.map((i) => {
@@ -394,6 +399,12 @@ export default function TeacherPage() {
             <p className="text-center text-sm text-gray-600 mt-3">Attendance apne aap save hoti hai</p>
           </>
         )}
+
+        {tab === "classes" && <ClassesTab x={x} />}
+        <div className={tab === "practice" ? "" : "hidden"}><PracticeTab students={students} x={x} /></div>
+        {tab === "progress" && <ProgressTab students={students} x={x} onReport={setReport} />}
+        {tab === "calendar" && <CalendarTab x={x} />}
+        {tab === "events" && <EventsTab />}
 
         {tab === "tutorials" && (
           <div className="grid md:grid-cols-3 gap-3">
@@ -495,6 +506,8 @@ export default function TeacherPage() {
           </div>
         </div>
       )}
+
+      {report && <ReportModal s={report} x={x} onClose={() => setReport(null)} />}
 
       {paying && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
