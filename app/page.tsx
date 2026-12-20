@@ -147,15 +147,17 @@ export default function TeacherPage() {
 
   const saveStudent = () => {
     const name = form.name.trim();
-    const digits = form.phone.replace(/\D/g, "");
+    const digits = form.phone.replace(/\D/g, "").slice(-10);
+    const link = form.drive.trim();
     if (!name) return alert("Student ka naam daalo");
-    if (form.phone && digits.length !== 10) return alert("Phone number 10 digit ka hona chahiye");
-    if (form.drive && !/^https?:\/\//i.test(form.drive)) return alert("Drive link https:// se shuru hona chahiye");
+    // Sirf naam zaruri hai. Baaki sab baad me Edit se bhar sakte ho.
     const data = {
       name, phone: digits || "—", inst: form.inst, level: form.level,
-      fees: Number(form.fees) || 1500, drive: form.drive || "https://drive.google.com",
+      fees: Number(form.fees) || 1500,
+      drive: link ? (/^https?:\/\//i.test(link) ? link : `https://${link}`) : "https://drive.google.com",
     };
     if (modal === "new") {
+      setFilter("All"); setSearch("");
       setStudents((list) => [{ ...data, id: Date.now(), status: "Pending", method: "-", present: false } as Student, ...list]);
     } else if (typeof modal === "number") {
       update(modal, data);
@@ -484,8 +486,8 @@ export default function TeacherPage() {
           <div className="bg-white rounded-3xl p-5 w-full max-w-md my-4">
             <h3 className="font-black text-lg mb-3">{modal === "new" ? "➕ Naya Student" : "✏️ Student Edit Karo"}</h3>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Naam *" className="col-span-2"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex: Aarav Sharma" className={field} /></Field>
-              <Field label="Phone (10 digit)" className="col-span-2"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="9876543210" type="tel" className={field} /></Field>
+              <Field label="Naam *" className="col-span-2"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex: Aarav Sharma" autoFocus onKeyDown={(e) => e.key === "Enter" && saveStudent()} className={field} /></Field>
+              <Field label="Phone (baad me bhi daal sakte ho)" className="col-span-2"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="9876543210" type="tel" className={field} /></Field>
               <Field label="Instrument">
                 <select value={form.inst} onChange={(e) => setForm({ ...form, inst: e.target.value })} className={field}>
                   {INSTRUMENTS.map((i) => <option key={i.n}>{i.n}</option>)}
