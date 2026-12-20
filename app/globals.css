@@ -1,1 +1,53 @@
 @import "tailwindcss";
+/* ===== MUSIC GURUKUL THEME — globals.css ke END me paste karo ===== */
+:root{--bg1:#fff4e6;--bg2:#fde7f3;--bg3:#e8ecff;--card:#ffffffd9;--ink:#1f1633;--muted:#6b6485}
+html.dark{--bg1:#0b0716;--bg2:#1a0b34;--bg3:#08162f;--card:#1b1432cc;--ink:#f3eeff;--muted:#a69cc4;color-scheme:dark}
+body{color:var(--ink);background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));background-size:300% 300%;animation:bgmove 18s ease infinite;min-height:100vh}
+@keyframes bgmove{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:translateY(30px) scale(.92)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* glass cards */
+.bg-white{background:var(--card)!important;color:var(--ink);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.rounded-2xl,.rounded-3xl{animation:rise .5s ease backwards;transition:transform .25s,box-shadow .25s}
+.rounded-2xl.bg-white:hover,.rounded-3xl.bg-white:not(.max-w-md):hover{transform:translateY(-4px);box-shadow:0 18px 40px #7c3aed33}
+.text-5xl,.text-6xl{display:inline-block;animation:float 3s ease-in-out infinite}
+
+/* modals */
+.fixed.inset-0{animation:fade .25s ease;backdrop-filter:blur(4px)}
+.fixed.inset-0>div{animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
+
+/* 3D buttons */
+button[class*="bg-"]{position:relative;border-bottom:0;box-shadow:0 6px 0 #0000004d,0 12px 18px #00000033,inset 0 2px 0 #ffffff59;transition:transform .15s,box-shadow .15s,filter .2s;cursor:pointer;margin-bottom:6px}
+button[class*="bg-"]:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.1) saturate(1.1);box-shadow:0 9px 0 #0000004d,0 18px 24px #0000003d,inset 0 2px 0 #ffffff59}
+button[class*="bg-"]:active{transform:translateY(5px) scale(.98);box-shadow:0 1px 0 #0000004d,0 2px 6px #0000003d,inset 0 2px 0 #ffffff33}
+button.bg-black{background:linear-gradient(135deg,#7c3aed,#db2777)!important}
+button.bg-orange-500{background:linear-gradient(135deg,#fb923c,#f43f5e)!important}
+button.bg-green-500,button.bg-green-600{background:linear-gradient(135deg,#22c55e,#059669)!important}
+button.bg-blue-600{background:linear-gradient(135deg,#3b82f6,#6366f1)!important}
+button.bg-purple-600{background:linear-gradient(135deg,#a855f7,#6d28d9)!important}
+
+/* inputs */
+input,select,textarea{background:transparent;color:var(--ink);transition:box-shadow .2s,border-color .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#a855f7;box-shadow:0 0 0 3px #a855f766}
+select option{background:#fff;color:#111}
+html.dark select option{background:#1b1432;color:#f3eeff}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#a855f799;border-radius:9px}
+
+/* dark mode overrides */
+html.dark .bg-gray-50,html.dark .bg-gray-100,html.dark .bg-gray-200{background:#ffffff14!important;color:var(--ink)}
+html.dark .bg-orange-50,html.dark .bg-orange-100{background:#f9731626!important}
+html.dark .bg-green-50,html.dark .bg-green-100{background:#22c55e26!important}
+html.dark .bg-blue-50,html.dark .bg-blue-100{background:#3b82f626!important}
+html.dark .bg-purple-100{background:#a855f726!important}
+html.dark .bg-red-50{background:#ef444426!important}
+html.dark .bg-yellow-50{background:#eab30826!important}
+html.dark .bg-black:not(button){background:#150d2b!important}
+html.dark .text-gray-400,html.dark .text-gray-500,html.dark .text-gray-600{color:var(--muted)!important}
+html.dark .text-orange-700{color:#fdba74}html.dark .text-green-700,html.dark .text-green-600{color:#86efac}
+html.dark .text-blue-700,html.dark .text-blue-600{color:#93c5fd}html.dark .text-purple-700{color:#d8b4fe}
+html.dark .text-red-600,html.dark .text-red-500{color:#fca5a5}
+html.dark .border,html.dark .border-2{border-color:#ffffff2e}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
