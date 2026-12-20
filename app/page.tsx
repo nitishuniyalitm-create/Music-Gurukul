@@ -4,10 +4,9 @@ import {
   DAYS, INSTRUMENTS, SYLLABUS, TIMETABLE, UPI_ID, rupees,
   useStudents, useToday, type Method, type Student,
 } from "./lib/data";
+import { Login, useAuth, type Role } from "./Auth";
 import { CalendarTab, ClassesTab, DriveMaterial, EventsTab, PracticeTab, ProgressTab, ReportModal, useExtras } from "./Extra";
 
-// DEMO LOGIN: abhi admin hai. Real login aane par yahan role set hoga ("student" = sirf Student View).
-const DEMO_ROLE: "admin" | "student" = "admin";
 
 const TABS = [
   ["dashboard", "🏠 Dashboard"], ["students", "👨‍🎓 Students"], ["timetable", "🗓️ Time Table"],
@@ -113,12 +112,12 @@ function StudentPanel({ s, date }: { s: Student; date: string }) {
   );
 }
 
-export default function TeacherPage() {
+function Dashboard({ role, onLogout }: { role: Role; onLogout: () => void }) {
   const { students, add, addMany, update, remove } = useStudents();
   const today = useToday();
   const x = useExtras();
   const [report, setReport] = useState<Student | null>(null);
-  const [tab, setTab] = useState(DEMO_ROLE === "admin" ? "dashboard" : "studentview");
+  const [tab, setTab] = useState(role === "admin" ? "dashboard" : "studentview");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [pickedDay, setDay] = useState("");
@@ -127,7 +126,7 @@ export default function TeacherPage() {
   const [form, setForm] = useState(EMPTY);
   const [viewId, setViewId] = useState<number | null>(null);
 
-  const isAdmin = DEMO_ROLE === "admin";
+  const isAdmin = role === "admin";
   const day = pickedDay || today.day || "Mon";
   const todayClasses = TIMETABLE.filter((t) => t.day === today.day);
   const paid = students.filter((s) => s.status === "Paid");
@@ -253,12 +252,15 @@ export default function TeacherPage() {
             <h1 className="font-black text-xl text-violet-700">🎵 Music Gurukul</h1>
             <p className="text-xs text-gray-500">{isAdmin ? "Teacher Dashboard • Nitish Sir 🎶" : "Student Dashboard"}</p>
           </div>
-          {isAdmin && (
-            <div className="flex gap-2 mr-12">
-              <button onClick={() => { setViewId(null); setTab("studentview"); }} className="bg-white border px-3 py-2 rounded-full text-sm font-bold">🎓 Student View</button>
-              <button onClick={openAdd} className="bg-violet-600 text-white px-3 py-2 rounded-full text-sm font-bold">+ Add</button>
-            </div>
-          )}
+          <div className="flex gap-2 mr-12 items-center">
+            {isAdmin && (
+              <>
+                <button onClick={() => { setViewId(null); setTab("studentview"); }} className="bg-white border px-3 py-2 rounded-full text-sm font-bold">🎓 Student View</button>
+                <button onClick={openAdd} className="bg-violet-600 text-white px-3 py-2 rounded-full text-sm font-bold">+ Add</button>
+              </>
+            )}
+            <button onClick={onLogout} className="bg-white border px-3 py-2 rounded-full text-sm font-bold">Logout</button>
+          </div>
         </div>
         <nav className="max-w-7xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto">
           {tabs.map(([id, label]) => <Pill key={id} active={tab === id} onClick={() => setTab(id)}>{label}</Pill>)}
@@ -476,7 +478,7 @@ export default function TeacherPage() {
               <StudentPanel s={viewing} date={today.date} />
             </>
           ) : (
-            <p className={`${card} text-center font-bold`}>Abhi koi student nahi hai</p>
+            <p className={`${card} text-center font-bold`}>{isAdmin ? "Abhi koi student nahi hai" : "Aapka email students list me nahi mila. Teacher se kaho ki wahi email add kare jisse aapne login kiya hai."}</p>
           )
         )}
       </main>
@@ -529,4 +531,11 @@ export default function TeacherPage() {
       )}
     </div>
   );
+}
+
+export default function Page() {
+  const auth = useAuth();
+  if (!auth.ready) return <p className="p-10 text-center font-bold">Loading...</p>;
+  if (!auth.role) return <Login onLogin={auth.login} />;
+  return <Dashboard role={auth.role} onLogout={auth.logout} />;
 }
