@@ -1,5 +1,5 @@
 @import "tailwindcss";
-/* ===== MUSIC GURUKUL THEME — globals.css ke END me paste karo ===== */
+/* MUSIC GURUKUL THEME - paste at END of globals.css */
 :root{--bg1:#fff4e6;--bg2:#fde7f3;--bg3:#e8ecff;--card:#ffffffd9;--ink:#1f1633;--muted:#6b6485}
 html.dark{--bg1:#0b0716;--bg2:#1a0b34;--bg3:#08162f;--card:#1b1432cc;--ink:#f3eeff;--muted:#a69cc4;color-scheme:dark}
 body{color:var(--ink);background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));background-size:300% 300%;animation:bgmove 18s ease infinite;min-height:100vh}
