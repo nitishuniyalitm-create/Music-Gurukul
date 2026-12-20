@@ -114,7 +114,7 @@ function StudentPanel({ s, date }: { s: Student; date: string }) {
 }
 
 export default function TeacherPage() {
-  const { students, setStudents, update } = useStudents();
+  const { students, add, addMany, update, remove } = useStudents();
   const today = useToday();
   const x = useExtras();
   const [report, setReport] = useState<Student | null>(null);
@@ -145,7 +145,7 @@ export default function TeacherPage() {
   };
   const openView = (s: Student) => { setViewId(s.id); setTab("studentview"); };
 
-  const saveStudent = () => {
+  const saveStudent = async () => {
     const name = form.name.trim();
     const digits = form.phone.replace(/\D/g, "").slice(-10);
     const link = form.drive.trim();
@@ -158,7 +158,7 @@ export default function TeacherPage() {
     };
     if (modal === "new") {
       setFilter("All"); setSearch("");
-      setStudents((list) => [{ ...data, id: Date.now(), status: "Pending", method: "-", present: false } as Student, ...list]);
+      if (!(await add({ ...data, email: "", status: "Pending", method: "-", present: false }))) return;
     } else if (typeof modal === "number") {
       update(modal, data);
     }
@@ -173,9 +173,9 @@ export default function TeacherPage() {
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" });
       const seen = new Set(students.map((s) => `${s.name.toLowerCase()}|${s.phone}`));
-      const added: Student[] = [];
+      const added: Omit<Student, "id">[] = [];
       let dup = 0, bad = 0;
-      rows.forEach((r, n) => {
+      rows.forEach((r) => {
         const name = pick(r, ["name", "studentname", "naam"]);
         const rawInst = pick(r, ["instrument", "inst"]);
         const inst = rawInst ? INSTRUMENTS.find((i) => i.n.toLowerCase() === rawInst.toLowerCase())?.n : INSTRUMENTS[0].n;
@@ -188,14 +188,14 @@ export default function TeacherPage() {
         const lvl = pick(r, ["level"]).toLowerCase();
         const drive = pick(r, ["drive", "drivelink", "link"]);
         added.push({
-          id: Date.now() + n, name, phone, inst,
+          name, phone, inst, email: pick(r, ["email", "emailid", "mail"]),
           level: LEVELS.find((l) => l.toLowerCase() === lvl) ?? "Beginner",
           fees: Number(pick(r, ["fees", "fee", "monthlyfees"]).replace(/[^\d.]/g, "")) || 1500,
           drive: /^https?:\/\//i.test(drive) ? drive : "https://drive.google.com",
           status: "Pending", method: "-", present: false,
-        } as Student);
+        } as Omit<Student, "id">);
       });
-      if (added.length) setStudents((list) => [...added, ...list]);
+      if (added.length && !(await addMany(added))) return;
       alert(`${added.length} student add hue` + (dup ? `\n${dup} pehle se the (skip)` : "") + (bad ? `\n${bad} rows galat the: naam ya instrument check karo (skip)` : ""));
     } catch {
       alert("File padh nahi paye. .xlsx, .xls ya .csv file chuno.");
@@ -365,7 +365,7 @@ export default function TeacherPage() {
                       <div key={s.id} className="mb-2">
                         <p className="text-xs font-bold mb-1">{s.name}</p>
                         <div className="flex gap-2">
-                          <input value={s.drive} onChange={(e) => update(s.id, { drive: e.target.value })} placeholder="https://drive.google.com/..." className={field} />
+                          <input key={s.drive} defaultValue={s.drive} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== s.drive) update(s.id, { drive: v }); }} placeholder="https://drive.google.com/..." className={field} />
                           <a href={s.drive} target="_blank" rel="noreferrer" className="bg-violet-600 text-white px-3 rounded-xl text-sm font-bold flex items-center">Open</a>
                         </div>
                       </div>
@@ -502,6 +502,9 @@ export default function TeacherPage() {
               <Field label="Drive Link" className="col-span-2"><input value={form.drive} onChange={(e) => setForm({ ...form, drive: e.target.value })} placeholder="https://drive.google.com/..." className={field} /></Field>
             </div>
             <div className="flex gap-2 mt-4">
+              {typeof modal === "number" && (
+                <button onClick={async () => { if (confirm("Is student ko delete kar den?")) { await remove(modal); setModal(null); } }} className="bg-red-50 text-red-600 px-4 py-3 rounded-xl font-bold">🗑</button>
+              )}
               <button onClick={() => setModal(null)} className="flex-1 bg-gray-100 py-3 rounded-xl font-bold">Cancel</button>
               <button onClick={saveStudent} className="flex-1 bg-black text-white py-3 rounded-xl font-bold">{modal === "new" ? "Add Student" : "Save"}</button>
             </div>

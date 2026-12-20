@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { supabase } from "./lib/supabase";
 import { DAYS, INSTRUMENTS, UPI_ID, rupees, type Student } from "./lib/data";
 
 const card = "bg-white border rounded-3xl p-4";
@@ -15,50 +16,73 @@ export type Mat = { id: number; title: string; inst: string; link: string; type:
 export type Ex = { streak: number; practiceMin: number; pitch: number; rhythm: number; technique: number; expression: number; repertoire: string };
 
 const EX0: Ex = { streak: 0, practiceMin: 0, pitch: 50, rhythm: 50, technique: 50, expression: 50, repertoire: "-" };
-const SEED: Record<number, Partial<Ex>> = {
-  1: { streak: 7, practiceMin: 180, pitch: 85, rhythm: 78, technique: 82, expression: 88, repertoire: "Tum Hi Ho, Raabta" },
-  2: { streak: 3, practiceMin: 90, pitch: 80, rhythm: 75, technique: 70, expression: 82, repertoire: "Fur Elise - Part 1" },
-  3: { streak: 0, practiceMin: 20, pitch: 60, rhythm: 65, technique: 60, expression: 55, repertoire: "Teen Taal Basic" },
-};
 const EVENTS = [
   { id: 1, name: "Winter Recital 2026", date: "28 Dec 2026", venue: "Gurukul Hall, Dehradun", students: 22 },
   { id: 2, name: "Trinity Exam Prep - Grade 2", date: "15 Jan 2027", venue: "Online + Offline", students: 12 },
   { id: 3, name: "Annual Show - Music Fest", date: "10 Feb 2027", venue: "Town Hall", students: 45 },
 ];
-const CLASSES0: Cls[] = [
-  { id: 1, title: "Guitar - Morning Batch", day: "Mon", date: "22", month: "Dec 2026", time: "7-8 AM", teacher: TEACHER, batch: "Guitar", status: "Scheduled" },
-  { id: 2, title: "Piano - Kids", day: "Mon", date: "22", month: "Dec 2026", time: "4-5 PM", teacher: TEACHER, batch: "Piano", status: "Scheduled" },
-  { id: 3, title: "Tabla - Beginner", day: "Tue", date: "23", month: "Dec 2026", time: "6-7 PM", teacher: TEACHER, batch: "Tabla", status: "Scheduled" },
-  { id: 4, title: "Vocal - All Age", day: "Sat", date: "27", month: "Dec 2026", time: "8-9 AM", teacher: TEACHER, batch: "Vocal", status: "Scheduled" },
-];
-const MATS0: Mat[] = [
-  { id: 1, title: "Guitar - Basic Chords PDF", inst: "Guitar", link: "https://drive.google.com", type: "📄 PDF" },
-  { id: 2, title: "Piano - Practice Video 1", inst: "Piano", link: "https://drive.google.com", type: "🎥 Video" },
-  { id: 3, title: "Tabla - Taal Practice", inst: "Tabla", link: "https://drive.google.com", type: "🥁 Audio" },
-  { id: 4, title: "Vocal - Riyaaz Notes", inst: "Vocal", link: "https://drive.google.com", type: "📄 PDF" },
-];
+const fail = (m: string) => alert("Save/load nahi hua: " + m);
+const toRow = (id: number, e: Ex) => ({
+  student_id: id, streak: e.streak, practice_min: e.practiceMin,
+  pitch: e.pitch, rhythm: e.rhythm, technique: e.technique, expression: e.expression, repertoire: e.repertoire,
+});
 
-// localStorage me save (purane app ki keys same hain, to purana data bhi mil jayega)
-function usePersist<T>(key: string, init: T) {
-  const [v, setV] = useState<T>(init);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    try { const r = localStorage.getItem(key); if (r) setV(JSON.parse(r)); } catch {}
-    setReady(true);
-  }, [key]);
-  useEffect(() => {
-    if (ready) try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
-  }, [v, ready, key]);
-  return [v, setV] as const;
-}
-
+// Classes, Drive material aur student progress: sab Supabase me save hota hai
 export function useExtras() {
-  const [classes, setClasses] = usePersist<Cls[]>("gurukul_classes_v2", CLASSES0);
-  const [mats, setMats] = usePersist<Mat[]>("gurukul_drive", MATS0);
-  const [extra, setExtra] = usePersist<Record<number, Partial<Ex>>>("mg_extra", SEED);
-  const ex = (id: number): Ex => ({ ...EX0, ...extra[id] });
-  const patch = (id: number, p: Partial<Ex>) => setExtra((e) => ({ ...e, [id]: { ...EX0, ...e[id], ...p } }));
-  return { classes, setClasses, mats, setMats, ex, patch };
+  const [classes, setClasses] = useState<Cls[]>([]);
+  const [mats, setMats] = useState<Mat[]>([]);
+  const [prog, setProg] = useState<Record<number, Ex>>({});
+
+  useEffect(() => {
+    const db = supabase();
+    db.from("classes").select("*").order("id").then(({ data, error }) => (error ? fail(error.message) : setClasses(data as Cls[])));
+    db.from("materials").select("*").order("id").then(({ data, error }) => (error ? fail(error.message) : setMats(data as Mat[])));
+    db.from("student_progress").select("*").then(({ data, error }) => {
+      if (error) return fail(error.message);
+      const m: Record<number, Ex> = {};
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (data as any[]).forEach((r) => {
+        m[r.student_id] = { streak: r.streak, practiceMin: r.practice_min, pitch: r.pitch, rhythm: r.rhythm, technique: r.technique, expression: r.expression, repertoire: r.repertoire };
+      });
+      setProg(m);
+    });
+  }, []);
+
+  const addClass = async (c: Omit<Cls, "id">) => {
+    const { data, error } = await supabase().from("classes").insert(c).select().single();
+    if (error) return fail(error.message);
+    setClasses((l) => [...l, data as Cls]);
+  };
+  const removeClass = async (id: number) => {
+    const { error } = await supabase().from("classes").delete().eq("id", id);
+    if (error) return fail(error.message);
+    setClasses((l) => l.filter((c) => c.id !== id));
+  };
+  const addMat = async (m: Omit<Mat, "id">) => {
+    const { data, error } = await supabase().from("materials").insert(m).select().single();
+    if (error) return fail(error.message);
+    setMats((l) => [...l, data as Mat]);
+  };
+  const removeMat = async (id: number) => {
+    const { error } = await supabase().from("materials").delete().eq("id", id);
+    if (error) return fail(error.message);
+    setMats((l) => l.filter((m) => m.id !== id));
+  };
+
+  const ex = (id: number): Ex => ({ ...EX0, ...prog[id] });
+  const saveRow = async (id: number, e: Ex) => {
+    const { error } = await supabase().from("student_progress").upsert(toRow(id, e), { onConflict: "student_id" });
+    if (error) fail(error.message);
+  };
+  // persist=false: sirf screen par badlo (slider/typing), baad me save(id) se database me
+  const patch = (id: number, p: Partial<Ex>, persist = true) => {
+    const next = { ...ex(id), ...p };
+    setProg((m) => ({ ...m, [id]: next }));
+    if (persist) saveRow(id, next);
+  };
+  const save = (id: number) => saveRow(id, ex(id));
+
+  return { classes, mats, addClass, removeClass, addMat, removeMat, ex, patch, save };
 }
 export type X = ReturnType<typeof useExtras>;
 
@@ -73,8 +97,8 @@ function Shell({ children, onClose }: { children: React.ReactNode; onClose: () =
 function ClassModal({ x, onClose }: { x: X; onClose: () => void }) {
   const [f, setF] = useState({ title: "", inst: INSTRUMENTS[0].n, day: "Mon", date: "22", month: MONTHS[0], time: TIMES[0] });
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
-  const save = () => {
-    x.setClasses((l) => [...l, { id: Date.now(), title: f.title.trim() || `${f.inst} Class`, day: f.day, date: f.date, month: f.month, time: f.time, teacher: TEACHER, batch: f.inst, status: "Scheduled" }]);
+  const save = async () => {
+    await x.addClass({ title: f.title.trim() || `${f.inst} Class`, day: f.day, date: f.date, month: f.month, time: f.time, teacher: TEACHER, batch: f.inst, status: "Scheduled" });
     onClose();
   };
   const sel = (k: keyof typeof f, opts: string[]) => (
@@ -113,7 +137,7 @@ export function ClassesTab({ x }: { x: X }) {
             <div className="flex justify-between"><h3 className="font-black">{c.title}</h3><span className="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-bold h-fit">{c.status}</span></div>
             <p className="text-sm text-gray-600 mt-1">👨‍🏫 {c.teacher} • 📚 {c.batch}</p>
             <p className="text-sm text-gray-600">📅 {c.day}, {c.date} {c.month} • ⏰ {c.time}</p>
-            <button onClick={() => x.setClasses((l) => l.filter((k) => k.id !== c.id))} className="bg-red-50 text-red-600 px-3 py-1.5 rounded-full text-xs font-bold mt-3">Cancel Class</button>
+            <button onClick={() => x.removeClass(c.id)} className="bg-red-50 text-red-600 px-3 py-1.5 rounded-full text-xs font-bold mt-3">Cancel Class</button>
           </div>
         ))}
       </div>
@@ -163,7 +187,7 @@ export function CalendarTab({ x }: { x: X }) {
         {list.map((c) => (
           <div key={c.id} className="flex justify-between border-b py-2 gap-2">
             <div><p className="font-bold text-sm">{c.title}</p><p className="text-xs text-gray-500">{c.day}, {c.date} {c.month} • {c.time}</p></div>
-            <button onClick={() => x.setClasses((l) => l.filter((k) => k.id !== c.id))} className="text-red-500 text-xs font-bold">Delete</button>
+            <button onClick={() => x.removeClass(c.id)} className="text-red-500 text-xs font-bold">Delete</button>
           </div>
         ))}
       </div>
@@ -274,12 +298,12 @@ export function ProgressTab({ students, x, onReport }: { students: Student[]; x:
           return (
             <div key={s.id} className={card}>
               <div className="flex justify-between"><h3 className="font-black">{s.name}</h3><span className="bg-purple-100 text-purple-700 px-2 py-1 rounded-full text-xs font-bold h-fit">{s.level}</span></div>
-              <input value={e.repertoire === "-" ? "" : e.repertoire} onChange={(ev) => x.patch(s.id, { repertoire: ev.target.value || "-" })} placeholder="Repertoire: kaun sa gaana / piece chal raha hai" className={`${field} mt-2`} />
+              <input value={e.repertoire === "-" ? "" : e.repertoire} onChange={(ev) => x.patch(s.id, { repertoire: ev.target.value || "-" }, false)} onBlur={() => x.save(s.id)} placeholder="Repertoire: kaun sa gaana / piece chal raha hai" className={`${field} mt-2`} />
               {SKILLS.map(([k, label]) => (
                 <div key={k} className="mt-2">
                   <div className="flex justify-between text-xs"><span>{label}</span><span className="font-bold">{e[k]}%</span></div>
                   <div className="w-full bg-gray-100 h-2 rounded-full mt-1"><div className="bg-gradient-to-r from-orange-400 to-pink-500 h-2 rounded-full" style={{ width: `${e[k]}%` }} /></div>
-                  <input type="range" min={0} max={100} value={e[k]} onChange={(ev) => x.patch(s.id, { [k]: Number(ev.target.value) })} className="w-full" />
+                  <input type="range" min={0} max={100} value={e[k]} onChange={(ev) => x.patch(s.id, { [k]: Number(ev.target.value) }, false)} onPointerUp={() => x.save(s.id)} onKeyUp={() => x.save(s.id)} className="w-full" />
                 </div>
               ))}
               <button onClick={() => onReport(s)} className="w-full bg-black text-white py-2 rounded-full text-xs font-bold mt-3">Full Parent Report Dekho →</button>
@@ -337,10 +361,10 @@ export function EventsTab() {
 
 export function DriveMaterial({ x }: { x: X }) {
   const [f, setF] = useState({ title: "", inst: INSTRUMENTS[0].n, link: "", type: "📄 PDF" });
-  const add = () => {
+  const add = async () => {
     if (!f.title.trim()) return alert("Title daalo");
     if (!/^https?:\/\//i.test(f.link)) return alert("Drive link https:// se shuru hona chahiye");
-    x.setMats((l) => [...l, { id: Date.now(), ...f, title: f.title.trim() }]);
+    await x.addMat({ ...f, title: f.title.trim() });
     setF({ ...f, title: "", link: "" });
   };
   return (
@@ -360,7 +384,7 @@ export function DriveMaterial({ x }: { x: X }) {
             <h4 className="font-black mt-1">{d.title}</h4>
             <div className="flex justify-between mt-2 text-xs font-bold">
               <a href={d.link} target="_blank" rel="noreferrer" className="text-blue-600">Open in Drive</a>
-              <button onClick={() => x.setMats((l) => l.filter((k) => k.id !== d.id))} className="text-red-500">Delete</button>
+              <button onClick={() => x.removeMat(d.id)} className="text-red-500">Delete</button>
             </div>
           </div>
         ))}

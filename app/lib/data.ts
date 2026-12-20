@@ -57,8 +57,25 @@ export function useStudents() {
 
   const add = async (student: Omit<Student, "id">) => {
     const { data, error } = await supabase().from("students").insert(student).select().single();
-    if (error) return fail(error.message);
+    if (error) { fail(error.message); return false; }
     setStudents((list) => [data as Student, ...list]);
+    return true;
+  };
+
+  /** Excel upload: bahut saare students ek saath (500-500 ke batch me), koi limit nahi */
+  const addMany = async (rows: Omit<Student, "id">[]) => {
+    const saved: Student[] = [];
+    for (let i = 0; i < rows.length; i += 500) {
+      const { data, error } = await supabase().from("students").insert(rows.slice(i, i + 500)).select();
+      if (error) {
+        if (saved.length) setStudents((list) => [...saved.reverse(), ...list]);
+        fail(`${error.message} (${saved.length} students save ho chuke the)`);
+        return false;
+      }
+      saved.push(...(data as Student[]));
+    }
+    setStudents((list) => [...saved.reverse(), ...list]);
+    return true;
   };
 
   const update = async (id: number, changes: Partial<Student>) => {
@@ -73,7 +90,7 @@ export function useStudents() {
     setStudents((list) => list.filter((s) => s.id !== id));
   };
 
-  return { students, add, update, remove };
+  return { students, add, addMany, update, remove };
 }
 
 /** Date sirf browser me padhi jaati hai, isliye prerender error nahi aata */
