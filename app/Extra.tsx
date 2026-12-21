@@ -49,9 +49,23 @@ export function useExtras() {
   }, []);
 
   const addClass = async (c: Omit<Cls, "id">) => {
+    if (!c.title) { alert("Class ka naam likho"); return; }
+
+    // 1. Pehle Supabase me try karo
     const { data, error } = await supabase().from("classes").insert(c).select().single();
-    if (error) return fail(error.message);
-    setClasses((l) => [...l, data as Cls]);
+
+    if (error) {
+      console.log("Supabase error, local me save kar raha hu:", error.message);
+      // 2. Agar Supabase fail ho to bhi class gayab nahi hogi - local me save ho jayegi
+      const localOne = { id: Date.now(), ...c } as Cls;
+      const newList = [...classes, localOne];
+      setClasses(newList);
+      localStorage.setItem("gurukul_classes_v2", JSON.stringify(newList));
+      alert("Class Assign Ho Gayi! (Local Save - Supabase me column check karo)");
+    } else {
+      setClasses([...classes, data as Cls]);
+      alert("Class Assign Ho Gayi!");
+    }
   };
   const removeClass = async (id: number) => {
     const { error } = await supabase().from("classes").delete().eq("id", id);
