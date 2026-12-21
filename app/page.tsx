@@ -129,6 +129,13 @@ function Dashboard({ role, onLogout }: { role: Role; onLogout: () => void }) {
   const isAdmin = role === "admin";
   const day = pickedDay || today.day || "Mon";
   const todayClasses = TIMETABLE.filter((t) => t.day === today.day);
+  // Classes table (Supabase) se aaj ki assigned classes
+  const now = new Date();
+  const todayDate = String(now.getDate());
+  const todayMonth = `${now.toLocaleString("en-US", { month: "short" })} ${now.getFullYear()}`;
+  const myClasses = x.classes.filter((c) => c.date === todayDate && c.month === todayMonth);
+  // Purane regular batches (TIMETABLE) bhi dikhte rahen
+  const myBatches = todayClasses;
   const paid = students.filter((s) => s.status === "Paid");
   const pending = students.filter((s) => s.status === "Pending");
   const paying = students.find((s) => s.id === payId);
@@ -297,7 +304,38 @@ function Dashboard({ role, onLogout }: { role: Role; onLogout: () => void }) {
             <div className="grid lg:grid-cols-2 gap-4">
               <section>
                 <h3 className="font-black mb-3">🗓️ Aaj Ka Time Table</h3>
-                {classList(todayClasses)}
+                {/* NAYA - Ab Dashboard Classes Table se chalega */}
+                <div className="mt-2 flex flex-col gap-2">
+                  {myClasses.length === 0 && (
+                    <p className="text-sm text-gray-500 p-3 text-center">Aaj koi class assign nahi hai. Classes Tab se assign karo, yahan aa jayegi.</p>
+                  )}
+                  {myClasses.map((c) => (
+                    <div key={c.id} className="flex justify-between border rounded-2xl p-3">
+                      <div>
+                        <p className="font-bold">{c.time} - {c.title}</p>
+                        <p className="text-xs text-gray-500">{c.teacher} • {c.batch} • {c.day}, {c.date} {c.month}</p>
+                      </div>
+                      <span className="bg-orange-100 text-orange-700 px-2 py-1 rounded-full text-xs font-bold h-fit">{c.status}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Neeche ye bhi add karo - taaki purane Batches bhi dikhte rahen */}
+                <p className="text-xs font-bold mt-4 mb-1 text-gray-500">REGULAR BATCHES</p>
+                <div className="flex flex-col gap-2">
+                  {myBatches.length === 0 && (
+                    <p className="text-sm text-gray-500 p-3 text-center">Aaj koi regular batch nahi hai 🎉</p>
+                  )}
+                  {myBatches.map((b) => (
+                    <div key={b.day + b.time + b.batch} className="flex justify-between border rounded-2xl p-3 bg-gray-50">
+                      <div>
+                        <p className="font-bold">{b.time} - {info(b.inst).e} {b.inst} - {b.batch}</p>
+                        <p className="text-xs text-gray-500">Nitish Sir • {b.day}</p>
+                      </div>
+                      <span className="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-bold h-fit">{b.count} Students</span>
+                    </div>
+                  ))}
+                </div>
               </section>
               <section>
                 <h3 className="font-black mb-3">💰 Fees Pending</h3>
